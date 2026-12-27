@@ -144,7 +144,7 @@ def main():
         "# Results from my last run", "",
         f"Written by `test.py` on {datetime.now():%d %B %Y at %H:%M}. "
         f"{len(CASES) + 3 - failed} of {len(CASES) + 3} checks passed.", "",
-        "**Upstream** is how the request from the proxy to the app server ended. `-` means it was never sent. "
+        "**Upstream** is how the request from the proxy to the app server ended. `-` means the proxy or the WAF replied first. "
         "502 and 504 are written by Nginx itself: the app refused the connection, or took too long.", "",
         "| Group | Request | Status | Upstream | WAF rules that matched |", "|---|---|---|---|---|", *rows, "",
         f"- **Load balancing**, six requests: {', '.join(servers)}",

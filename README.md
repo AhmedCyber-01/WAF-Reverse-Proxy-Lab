@@ -47,7 +47,7 @@ docker compose down
 | Normal search, JSON order, XML order | 200 | none |
 | SQL injection | 403 | 942100 |
 | Cross-site scripting | 403 | 941100 |
-| Path traversal to `/etc/passwd` | 403 | 930120 |
+| Path traversal to `/etc/passwd` | 403 | 930100 |
 | Command injection | 403 | 932160 |
 | SQL injection inside JSON | 403 | 942100 |
 | SQL injection inside XML | 403 | 942100 |
@@ -61,7 +61,7 @@ On port 8082 the same SQL injection gets a **200**. Detection-only mode writes t
 
 A help article says: *"To see the local users, run cat /etc/passwd in a terminal"*. It's harmless text, but the WAF returns 403, because rules 930120 and 932160 think it's an attack.
 
-I could switch the WAF off. That would fix the complaint, and remove the protection too. So in [`waf/tuning.conf`](waf/tuning.conf) I made a much smaller exception: skip only the command injection and file access rules, only for the `article` field, only on `/kb`.
+I could switch the WAF off. That would fix the complaint, and remove the protection too. So in [`waf/tuning.conf`](waf/tuning.conf) I made a much smaller exception: skip only the two rules that matched, only for the `article` field, only on `/kb`.
 
 | Request, after tuning | Status |
 |---|---|
@@ -72,11 +72,11 @@ I could switch the WAF off. That would fix the complaint, and remove the protect
 
 The last three rows matter most. They show the exception didn't open a wider hole.
 
-**What it costs:** a real command injection in that one field would now get past the WAF, so the app has to treat the article as plain text.
+**What it costs:** those two rules no longer check that field, so some real command injection could get past the WAF there. The app has to treat the article as plain text.
 
 ## 3. Proxy or app?
 
-Users only see an error number. My proxy log adds one field, `upstream`, which is how the request to the app server ended. A `-` means it was never sent.
+Users only see an error number. My proxy log adds one field, `upstream`, which is how the request to the app server ended. In this lab, a `-` means the proxy or the WAF replied before the app was asked.
 
 | Status | `upstream` | What happened | Where to look |
 |---|---|---|---|
@@ -86,11 +86,11 @@ Users only see an error number. My proxy log adds one field, `upstream`, which i
 | 502 | 502 | The app refused the connection | Is the app running? Right port? |
 | 503 | 503 | The app said it was busy | App load |
 | 503 | `-` | The **proxy** said it, the app was never asked | Proxy config, maintenance mode |
-| 504 | 504 | The app took longer than 2 seconds | Slow app, or timeout too short |
+| 504 | 504 | The app sent nothing for 2 seconds | Slow app, or timeout too short |
 
 The two 503 rows are my favourite part. They look exactly the same to a user, but one is fixed in the app and the other on the proxy.
 
-For 502 and 504 the number comes from Nginx itself, and its error log gives the reason: `Connection refused` or `upstream timed out`.
+For 502 and 504 the number comes from Nginx itself, and its error log gives the reason: `Connection refused` or `upstream timed out`. If Nginx tries a second server, `upstream` shows both, such as `504, 200`.
 
 I read the log with:
 
